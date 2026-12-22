@@ -233,7 +233,10 @@ key_transitions <- list(
   list(from = "Forest",    to = "Pasture",   pal = brewer.pal(9, "Purples")),
   list(from = "Cropland",  to = "Forest",    pal = brewer.pal(9, "Greens")),
   list(from = "Pasture",   to = "Cropland",  pal = brewer.pal(9, "Reds")),
-  list(from = "OtherLand", to = "Cropland",  pal = brewer.pal(9, "Reds"))
+  list(from = "OtherLand", to = "Cropland",  pal = brewer.pal(9, "Reds")),
+  list(from = "Pasture",   to = "NewForest", pal = brewer.pal(9, "Greens")),
+  list(from = "Cropland",  to = "NewForest", pal = brewer.pal(9, "Greens")),
+  list(from = "OtherLand", to = "NewForest", pal = brewer.pal(9, "Greens"))
 )
 
 # Difference map (NDC - CT): diverging RdBu, blue = NDC more, red = NDC less
@@ -396,6 +399,8 @@ run_scenario <- function(sc) {
   cat("\n--- Part 2b: Key transitions ---\n")
 
   for (tr in key_transitions) {
+    # same reasoning as the land cover maps: no New Forest class, no map
+    if (!luc_has_class(luc, tr$to)) next
     for (yr in sort(unique(luc$year))) {
       label     <- sprintf("%s_to_%s", tr$from, tr$to)
       out_file  <- file.path(sc$dir_out, "transitions",
@@ -538,6 +543,7 @@ run_diff_for_up <- function(up_token, ct_rds, ct_label, ndc_rds, ndc_label) {
   cat("\n--- Part 2b: Key transitions ---\n")
 
   for (tr in key_transitions) {
+    if (!luc_has_class(luc_ct, tr$to) || !luc_has_class(luc_ndc, tr$to)) next
     label <- sprintf("%s_to_%s", tr$from, tr$to)
     for (yr in years) {
       out_file <- file.path(dir_diff, "transitions", sprintf("transition_%s_%d.png", label, yr))
@@ -591,13 +597,19 @@ run_diff <- function() {
 # exists (the last key transition in the last year — the only one that can't
 # be there after an interrupted run). A diff may instead leave a ".nodiff"
 # marker in that slot when the two scenarios are numerically identical.
-last_tr   <- key_transitions[[length(key_transitions)]]
-last_file <- sprintf("transition_%s_to_%s_2050", last_tr$from, last_tr$to)
+last_transition <- function(to_new_forest = TRUE) {
+  keys <- if (to_new_forest) key_transitions else
+    Filter(function(tr) tr$to != "NewForest", key_transitions)
+  tr <- keys[[length(keys)]]
+  sprintf("transition_%s_to_%s_2050", tr$from, tr$to)
+}
 # Also requires the NewForest land-cover slot to be settled (its last PNG, a
 # ".nodiff", or the ".noclass" marker for runs without that class) — a folder
 # generated before NewForest existed isn't "complete", and `missing` mode then
 # tops it up with just those files.
 maps_complete <- function(dir) {
+  # runs without the NewForest class have no *_to_NewForest maps
+  last_file <- last_transition(!file.exists(file.path(dir, "landcover", "landcover_NewForest.noclass")))
   any(file.exists(file.path(dir, "transitions", paste0(last_file, c(".png", ".nodiff"))))) &&
     any(file.exists(file.path(dir, "landcover",
                               c("landcover_NewForest_2050.png", "landcover_NewForest_2050.nodiff",

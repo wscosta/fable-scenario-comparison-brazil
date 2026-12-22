@@ -2904,9 +2904,13 @@ server <- function(input, output, session) {
   output$map_var_ui <- renderUI({
     if (input$map_type == "Transitions") {
       radioButtons("map_transition", "Transition",
+                   # values match the map file names; the names are the labels
                    choices  = c("Forest → Cropland", "Forest → Pasture",
                                 "Cropland → Forest", "Pasture → Cropland",
-                                "OtherLand → Cropland"),
+                                "OtherLand → Cropland",
+                                "Pasture → New Forest"   = "Pasture → NewForest",
+                                "Cropland → New Forest"  = "Cropland → NewForest",
+                                "OtherLand → New Forest" = "OtherLand → NewForest"),
                    selected = "Forest → Cropland")
     } else {
       # New Forest (afforested land) only exists as a Land Cover map: nothing
@@ -3046,8 +3050,10 @@ server <- function(input, output, session) {
                class = "maps-img",
                style = "border:1px solid #ddd; border-radius:4px;",
                alt   = paste(sc_dir, type_sel, var_sel, year))
-    } else if (type_sel == "Land Cover" &&
-               file.exists(sprintf("data/maps/%s/landcover/landcover_%s.noclass", sc_dir, var_sel))) {
+    } else if ((type_sel == "Land Cover" &&
+                file.exists(sprintf("data/maps/%s/landcover/landcover_%s.noclass", sc_dir, var_sel))) ||
+               (type_sel == "Transitions" && endsWith(var_sel, "NewForest") &&
+                file.exists(sprintf("data/maps/%s/landcover/landcover_NewForest.noclass", sc_dir)))) {
       # 04_generate_maps.R leaves this marker when the downscaled data has no
       # such class at all (e.g. New Forest in the UP50/48/46 runs) — an
       # all-zero map there would wrongly read as "no afforestation".

@@ -159,7 +159,7 @@ One grid is shown per selected scenario, and **all grids use the same colour sca
 Maps of **where** land-use change happens across Brazil, for the scenarios that have been spatially downscaled (both UP52 scenarios). Both maps are shown when the tab opens.
 
 - **Map Type** — *Land Cover* (area of a class in each year), *Outflows* (area lost by a class) or *Transitions* (area converted from one class to another).
-- **New Forest** — a Land Cover class of its own: land afforested under the NDC pathway (12 Mha by 2030, drawn in the same green and on the same scale as Forest, so each cell holds little and the map looks pale). It shows as empty on Current Trends. There is no Outflows map for it, since afforested land is not converted back.
+- **New Forest** — a Land Cover class of its own: land afforested under the NDC pathway (12 Mha by 2030, drawn in the same green and on the same scale as Forest, so each cell holds little and the map looks pale). It shows as empty on Current Trends. There is no Outflows map for it, since afforested land is not converted back. Under *Transitions* you can see where it comes from (Pasture, Cropland or Other Land → New Forest); each year shows the area converted in that 5-year step, so the maps are empty after 2030.
 - **Scenario** — choose up to two. When both belong to the same calibration, a third map shows the **difference** between them (blue = the second scenario has more, red = less).
 - **Year** — 2020 to 2050, using the `◀` `▶` buttons or the year bar.
 
