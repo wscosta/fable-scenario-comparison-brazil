@@ -198,7 +198,7 @@ Maps of what has actually been **observed** in Brazil â€” not scenario results â
 
 **Historical observations** live in `data/csv/histdatabrazil.csv` (`type`, `source`, `year`, `value`, `unit`).
 
-**Word report (experimental).** `03_generate_report.R` produces a static Word document comparing the UP50 Current Trends and NDC pathways. It is still under development.
+**Word report.** `Rscript 03_generate_report.R` writes `FABLE_Report_BRA.docx`: a cover, a table of contents (in Word: Ctrl+A, then F9 to update it), one landscape page per variable (Land Use, Emissions, Crops, Livestock, Trade, Food) with a chart and a table comparing Current Trends, NDC Commitments and the observed data, and a **Maps** section with one subsection per land-use class (Forest, New Forest, Cropland, Pasture, Other Land, Urban). Each class shows every year from 2020 to 2050, two years per page, with the maps of both scenarios and their difference (2020, the calibration year, has no difference map). New Forest exists only under NDC Commitments, so where a scenario has none its slot says so. It needs `ggplot2`, `officer` and `flextable` (`install.packages(c("ggplot2", "officer", "flextable"))`) and the maps already generated.
 
 ---
 
