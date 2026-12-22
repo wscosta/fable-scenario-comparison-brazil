@@ -2,7 +2,8 @@
 
 An interactive app for exploring how Brazil's land use, agriculture and emissions could evolve up to 2050 under different scenarios — and how those scenarios compare with what has actually been observed since the 1990s.
 
-This version shows the two scenarios of the **UP52 calibration of the FABLE Calculator** — *Current Trends* and *NDC Commitments*.
+This is a **case-study version** with four scenarios of the **UP52 calibration of the FABLE Calculator** — *Current Trends* and three alternative NDC pathways.
+
 ## ⚙️ Installation — step by step
 
 Follow the four steps in order. You only need to do steps 1 to 3 once.
@@ -15,10 +16,11 @@ The app runs on **R, version 4.1 or newer**. Download and install it **before an
 
 1. Open the project page: **<https://github.com/wscosta/fable-scenario-comparison-brazil>**
 2. Click the green **`< > Code`** button and then **Download ZIP**.
-   Or download the zip directly: **<https://github.com/wscosta/fable-scenario-comparison-brazil/archive/refs/heads/main.zip>**
-3. Extract the zip (Windows: right-click the file → **Extract All…**; macOS: double-click it). Always extract it — do not run the app from inside the zip. You get a folder called `fable-scenario-comparison-brazil-main`.
+   Or download the zip directly: **<https://github.com/wscosta/fable-scenario-comparison-brazil/archive/refs/heads/ndc-pathways.zip>**
+   *(The green button downloads the branch you are viewing, so select `ndc-pathways` first.)*
+3. Extract the zip (Windows: right-click the file → **Extract All…**; macOS: double-click it). Always extract it — do not run the app from inside the zip. You get a folder called `fable-scenario-comparison-brazil-ndc-pathways`.
 
-*(If you use Git, you can instead run `git clone https://github.com/wscosta/fable-scenario-comparison-brazil.git`.)*
+*(If you use Git, you can instead run `git clone -b ndc-pathways https://github.com/wscosta/fable-scenario-comparison-brazil.git`.)*
 
 ### Step 3 — Install the R packages
 
@@ -59,15 +61,18 @@ Everything is interactive: switch scenarios on and off, hover over a chart for e
 There are two kinds of pathway:
 
 - **Current Trends** — business as usual: what happens if today's trends continue.
-- **NDC Commitments** — what happens if Brazil delivers on its climate commitments under the Paris Agreement (its *Nationally Determined Contribution*).
+- **NDC** — what happens if Brazil acts on its climate commitments under the Paris Agreement (its *Nationally Determined Contribution*). This case study compares three versions of it: **Lower Ambition**, **Higher Ambition** and **Extended 2050**.
 
-Each pathway comes in **calibrations**: a calibration is a version of the model's setup, refined over time. This version uses the newest one, **UP52**.
+All four use the same calibration of the model, **UP52**, so they share the 2000–2020 period and differ in the projections.
 
-| Calibration | Current Trends | NDC Commitments |
-|-------------|:--------------:|:---------------:|
-| UP52 | ✅ | ✅ |
+| Scenario | Charts and tables | Maps |
+|----------|:-----------------:|:----:|
+| Current Trends | ✅ | ✅ |
+| NDC Lower Ambition | ✅ | not yet |
+| NDC Higher Ambition | ✅ | not yet |
+| NDC Extended 2050 | ✅ | not yet |
 
-When the app opens, both scenarios are switched on.
+When the app opens, all four scenarios are switched on.
 
 ### Quick glossary
 
@@ -156,10 +161,10 @@ One grid is shown per selected scenario, and **all grids use the same colour sca
 
 ### 🌎 Maps
 
-Maps of **where** land-use change happens across Brazil, for the scenarios that have been spatially downscaled (both UP52 scenarios). Both maps are shown when the tab opens.
+Maps of **where** land-use change happens across Brazil, for the scenarios that have been spatially downscaled. In this version that is **Current Trends** only; the maps of the three NDC pathways will be added later.
 
 - **Map Type** — *Land Cover* (area of a class in each year), *Outflows* (area lost by a class) or *Transitions* (area converted from one class to another).
-- **New Forest** — a Land Cover class of its own: land afforested under the NDC pathway (12 Mha by 2030, drawn in the same green and on the same scale as Forest, so each cell holds little and the map looks pale). It shows as empty on Current Trends. There is no Outflows map for it, since afforested land is not converted back. Under *Transitions* you can see where it comes from (Pasture, Cropland or Other Land → New Forest); each year shows the area converted in that 5-year step, so the maps are empty after 2030.
+- **New Forest** — a Land Cover class of its own: land afforested under a scenario (drawn in the same green and on the same scale as Forest, so each cell holds little and the map looks pale). There is no Outflows map for it, since afforested land is not converted back. Under *Transitions* you can see where it comes from (Pasture, Cropland or Other Land → New Forest); each year shows the area converted in that 5-year step, so the maps are empty after 2030.
 - **Scenario** — choose up to two. When both belong to the same calibration, a third map shows the **difference** between them (blue = the second scenario has more, red = less).
 - **Year** — 2020 to 2050, using the `◀` `▶` buttons or the year bar.
 
@@ -192,12 +197,12 @@ Maps of what has actually been **observed** in Brazil — not scenario results �
 **Adding a scenario.** Put the new `.xlsx` in `data/xlsx/` and add one row to `data/xlsx/scenarios.csv` (`file`, `label`, and an optional `up` number — only the highest `up` starts switched on; a revision of an existing calibration can use a decimal such as `51.1`). No code changes are needed, and the row order sets the display order and colours.
 
 **Map data.**
-- The *Maps* tab reads PNGs that `04_generate_maps.R` builds from the downscaled files in `data/luc/` (`downscaled_LUC_UP<n>_<ct|ndc>.rds`). The launchers run it on every start in "missing only" mode (`Rscript 04_generate_maps.R missing`: skips every scenario and difference whose maps are already complete, so it is instant when nothing is new); to rebuild everything by hand: `Rscript 04_generate_maps.R`. The UP52 maps ship with the repository. Existing maps are never overwritten in this mode, so after replacing a downscaled file, delete that scenario's folder under `data/maps/` (and the matching one under `data/maps/diff/`) and launch the app again. Scenarios without a downscaled file simply show "Map data not available".
+- The *Maps* tab reads PNGs that `04_generate_maps.R` builds from the downscaled files in `data/luc/` (`downscaled_LUC_UP<n>_<ct|ndc>.rds`). The launchers run it on every start in "missing only" mode (`Rscript 04_generate_maps.R missing`: skips every scenario and difference whose maps are already complete, so it is instant when nothing is new); to rebuild everything by hand: `Rscript 04_generate_maps.R`. The Current Trends maps ship with the repository. Existing maps are never overwritten in this mode, so after replacing a downscaled file, delete that scenario's folder under `data/maps/` (and the matching one under `data/maps/diff/`) and launch the app again. Scenarios without a downscaled file simply show "Map data not available".
 - The *Historical Maps* tab reads the ready-made PNGs in `data/historical_maps/` (copied from the MAgPIE scenario viewer; they are not generated here).
 
 **Historical observations** live in `data/csv/histdatabrazil.csv` (`type`, `source`, `year`, `value`, `unit`).
 
-**Word report.** `Rscript 03_generate_report.R` writes `FABLE_Report_BRA.docx`: a cover, a table of contents (in Word: Ctrl+A, then F9 to update it), one landscape page per variable (Land Use, Emissions, Crops, Livestock, Trade, Food) with a chart and a table comparing Current Trends, NDC Commitments and the observed data, and a **Maps** section with one subsection per land-use class (Forest, New Forest, Cropland, Pasture, Other Land, Urban). Each class shows every year from 2020 to 2050, two years per page, with the maps of both scenarios and their difference (2020, the calibration year, has no difference map). New Forest exists only under NDC Commitments, so where a scenario has none its slot says so. It needs `ggplot2`, `officer` and `flextable` (`install.packages(c("ggplot2", "officer", "flextable"))`) and the maps already generated.
+**Word report.** `03_generate_report.R` compares exactly two scenarios and has not been adapted to the four scenarios of this version.
 
 ---
 
