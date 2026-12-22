@@ -182,7 +182,7 @@ Maps of what has actually been **observed** in Brazil â€” not scenario results â
 
 **Historical observations** live in `data/csv/histdatabrazil.csv` (`type`, `source`, `year`, `value`, `unit`).
 
-**Word report (experimental).** `03_generate_report.R` produces a static Word document comparing the UP50 Current Trends and NDC pathways. It is still under development.
+**Word report.** `Rscript 03_generate_report.R` builds `FABLE_Report_BRA_<UP>.docx`, comparing the Current Trends and NDC Commitments pathways of one calibration: by default the newest one in `scenarios.csv` that has both. Add a calibration to compare another one (`Rscript 03_generate_report.R UP51b`), or a name ending in `.docx` to change the output file. The report has one page per variable (chart and table) and a Maps section with both scenarios and their difference for every land-use class and year from 2020 to 2050. Generate the maps first (`Rscript 04_generate_maps.R missing`, or just launch the app once). Requires `ggplot2`, `officer` and `flextable`. Update the table of contents in Word with Ctrl+A, then F9.
 
 ---
 

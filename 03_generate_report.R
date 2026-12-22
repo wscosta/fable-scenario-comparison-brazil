@@ -1,9 +1,17 @@
 # 03_generate_report.R
 # Generates a Word report: cover, TOC, then one landscape page per variable
-# with a "Both" line chart (CT vs NDC vs Historical) and values table (2000–2050).
+# with a "Both" line chart (CT vs NDC vs Historical) and values table (2000–2050),
+# then a Maps section: for each land-use class, the maps of both scenarios and
+# their difference for every year 2020-2050 (PNGs from 04_generate_maps.R).
+#
+# The report compares one calibration's two pathways, taken from scenarios.csv:
+# by default the newest `up` that has both Current Trends and NDC.
 #
 # Required packages: dplyr, ggplot2, officer, flextable
-# Run from project root or via Rscript 03_generate_report.R
+# Run from project root:
+#   Rscript 03_generate_report.R                  newest calibration
+#   Rscript 03_generate_report.R UP51b            another calibration
+#   Rscript 03_generate_report.R my_report.docx   another output file name
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -18,18 +26,66 @@ local({
   if (length(flag)) setwd(dirname(normalizePath(sub("--file=", "", flag))))
 })
 
-# ── Data loading ──────────────────────────────────────────────────────────────
-if (!file.exists("data/processed/df_scenarios.rds") ||
-    !file.exists("data/processed/fable_units.rds")  ||
-    !file.exists("data/processed/df_crops.rds")     ||
-    !file.exists("data/processed/df_livestock.rds")) {
-  source("01_process_data.R")
+# ── Scenario pair ─────────────────────────────────────────────────────────────
+# Optional arguments, in any order: a calibration (e.g. UP51b) and an output
+# file name ending in .docx (useful when the default one is open in Word).
+args     <- commandArgs(trailingOnly = TRUE)
+arg_out  <- grep("[.]docx$", args, value = TRUE, ignore.case = TRUE)
+arg_up   <- setdiff(args, arg_out)
+
+scen_tbl <- read.csv("data/xlsx/scenarios.csv", stringsAsFactors = FALSE)
+scen_tbl$token   <- sub(".*_(UP[0-9]+[A-Za-z]*)_.*", "\\1", scen_tbl$file)
+scen_tbl$pathway <- ifelse(grepl("NDC", scen_tbl$file, ignore.case = TRUE), "ndc", "ct")
+
+has_both <- intersect(scen_tbl$token[scen_tbl$pathway == "ct"],
+                      scen_tbl$token[scen_tbl$pathway == "ndc"])
+if (length(has_both) == 0)
+  stop("No calibration in data/xlsx/scenarios.csv has both Current Trends and NDC.")
+
+up_token <- if (length(arg_up)) {
+  hit <- has_both[tolower(has_both) == tolower(arg_up[1])]
+  if (length(hit) == 0)
+    stop("No Current Trends + NDC pair for \"", arg_up[1], "\". Available: ",
+         paste(has_both, collapse = ", "))
+  hit
+} else if (!is.null(scen_tbl$up)) {
+  cand <- scen_tbl[scen_tbl$token %in% has_both, ]
+  cand$token[which.max(cand$up)]
+} else {
+  has_both[1]                        # no `up` column: the first one listed
 }
-df_scenarios <- readRDS("data/processed/df_scenarios.rds")
+
+pick <- function(path) scen_tbl[scen_tbl$token == up_token & scen_tbl$pathway == path, ][1, ]
+scen_ct  <- pick("ct")
+scen_ndc <- pick("ndc")
+message("Comparing: ", scen_ct$label, "  vs  ", scen_ndc$label)
+
+# ── Data loading ──────────────────────────────────────────────────────────────
+# Rebuild the cache when it is missing or out of date, including after a switch to
+# a branch whose scenarios.csv lists other scenarios (same rule as the app).
+processed_stale <- function() {
+  rds <- file.path("data/processed", c("df_scenarios.rds", "df_hist.rds", "fable_units.rds",
+                                       "df_crops.rds", "df_livestock.rds"))
+  if (!all(file.exists(rds))) return(TRUE)
+  if (!setequal(unique(readRDS(rds[1])$scenario), scen_tbl$label)) return(TRUE)
+  src <- c("data/xlsx/scenarios.csv", "data/csv/histdatabrazil.csv",
+           file.path("data/xlsx", scen_tbl$file))
+  max(file.info(src[file.exists(src)])$mtime) > min(file.info(rds)$mtime)
+}
+# own environment: 01_process_data.R defines names that must not clobber ours
+if (processed_stale()) source("01_process_data.R", local = new.env())
+
+# The rest of the script knows the two series by their pathway name only.
+keep_pair <- function(df) {
+  df <- df[df$scenario %in% c(scen_ct$label, scen_ndc$label), ]
+  df$scenario <- ifelse(df$scenario == scen_ct$label, "Current Trends", "NDC Commitments")
+  df
+}
+df_scenarios <- keep_pair(readRDS("data/processed/df_scenarios.rds"))
 df_hist      <- readRDS("data/processed/df_hist.rds")
 fable_units  <- readRDS("data/processed/fable_units.rds")
-df_crops     <- readRDS("data/processed/df_crops.rds")
-df_livestock <- readRDS("data/processed/df_livestock.rds")
+df_crops     <- keep_pair(readRDS("data/processed/df_crops.rds"))
+df_livestock <- keep_pair(readRDS("data/processed/df_livestock.rds"))
 
 # ── Unit conversion ───────────────────────────────────────────────────────────
 to_mha <- function(values, col_name, unit_override = NULL) {
@@ -63,14 +119,19 @@ landuse_map <- list(
   "Forest"     = list(fable_col = "CalcForest",    fable_unit = "1000 ha",
                       hist_type = "Forest",                  hist_source = "Mapbiomas",
                       y_label = "Area (Mha)"),
-  "Other Land" = list(fable_col = "CalcOtherLand", fable_unit = "1000 ha",
+  # NewOtherLand is a real, growing stock (recently converted land) and is part of
+  # the Other Land total — same definition as the app's Land Use tab.
+  "Other Land" = list(fable_cols = c("CalcOtherLand", "NewOtherLand"), fable_unit = "1000 ha",
                       hist_type = "Other Land",              hist_source = "Mapbiomas",
                       y_label = "Area (Mha)"),
   "Urban"      = list(fable_col = "CalcUrban",     fable_unit = "1000 ha",
                       hist_type = "Urban",                   hist_source = "Mapbiomas",
                       y_label = "Area (Mha)")
 )
-landuse_map <- Filter(function(cfg) cfg$fable_col %in% fable_cols, landuse_map)
+landuse_map <- Filter(function(cfg) {
+  cols <- if (!is.null(cfg$fable_cols)) cfg$fable_cols else cfg$fable_col
+  all(cols %in% fable_cols)
+}, landuse_map)
 
 emissions_map <- list(
   "CO₂ AFOLU" = list(
@@ -112,22 +173,36 @@ crops_map <- list(
                      hist_prod_type = "Maize Production",    hist_prod_src = "IBGE"),
   "Sugarcane" = list(fable_product = "sugarcane",  area_unit = "1000 ha", prod_unit = "1000 t",
                      hist_area_type = "Sugarcane Area",      hist_area_src = "IBGE",
-                     hist_prod_type = "Sugarcane Production", hist_prod_src = "IBGE")
+                     hist_prod_type = "Sugarcane Production", hist_prod_src = "IBGE"),
+  "Rice"      = list(fable_product = "rice",       area_unit = "1000 ha", prod_unit = "1000 t",
+                     hist_area_type = "Rice Area",           hist_area_src = "IBGE",
+                     hist_prod_type = "Rice Production",     hist_prod_src = "IBGE"),
+  "Dry Beans" = list(fable_product = "beans",      area_unit = "1000 ha", prod_unit = "1000 t",
+                     hist_area_type = "Beans Area",          hist_area_src = "IBGE",
+                     hist_prod_type = "Beans Production",    hist_prod_src = "IBGE"),
+  "Cassava"   = list(fable_product = "cassava",    area_unit = "1000 ha", prod_unit = "1000 t",
+                     hist_area_type = "Cassava Area",        hist_area_src = "IBGE",
+                     hist_prod_type = "Cassava Production",  hist_prod_src = "IBGE")
 )
 crops_map <- Filter(function(cfg) cfg$fable_product %in% df_crops$Product, crops_map)
 
 livestock_map <- list(
   "Beef Production"      = list(fable_product = "beef",    prod_unit = "1000 t",
-                                hist_type = "Ruminant Meat", hist_source = "FAOSTAT",
+                                hist_type = "Beef Production", hist_source = "IBGE",
                                 has_hist = TRUE,  y_label = "Production (Mt)", unit_label = "Mt"),
   "Milk Production"      = list(fable_product = "milk",    prod_unit = "1000 t",
-                                has_hist = FALSE, y_label = "Production (Mt)", unit_label = "Mt"),
+                                hist_type = "Milk Production", hist_source = "IBGE",
+                                has_hist = TRUE,  y_label = "Production (Mt)", unit_label = "Mt"),
   "Chicken Production"   = list(fable_product = "chicken", prod_unit = "1000 t",
-                                has_hist = FALSE, y_label = "Production (Mt)", unit_label = "Mt"),
+                                hist_type = "Chicken Production", hist_source = "IBGE",
+                                has_hist = TRUE,  y_label = "Production (Mt)", unit_label = "Mt"),
   "Pork Production"      = list(fable_product = "pork",    prod_unit = "1000 t",
-                                has_hist = FALSE, y_label = "Production (Mt)", unit_label = "Mt"),
+                                hist_type = "Pork Production", hist_source = "IBGE",
+                                has_hist = TRUE,  y_label = "Production (Mt)", unit_label = "Mt"),
+  # FeasHerd/1000 is a head count (matches IBGE's series), not TLU.
   "Cattle Herd"          = list(fable_col = "FeasHerd",   unit_divisor = 1000,
-                                has_hist = FALSE, y_label = "Cattle Herd (Million TLU)", unit_label = "Million TLU"),
+                                hist_type = "Cattle Herd", hist_source = "IBGE",
+                                has_hist = TRUE,  y_label = "Cattle Herd (Million head)", unit_label = "Million head"),
   "Cattle Stocking Rate" = list(fable_col = "RumDensity", unit_divisor = 1,
                                 has_hist = FALSE, y_label = "Density (TLU/ha)", unit_label = "TLU/ha")
 )
@@ -148,14 +223,26 @@ trade_map <- list(
       "Soybeans (oil)"   = "soyoil",
       "Corn"             = "corn",
       "Beef"             = "beef"
+    ),
+    hist_type = list(
+      "Soybeans (all)"   = "Soybean (all) Export",
+      "Soybeans (grain)" = "Soybean (grain) Export",
+      "Soybeans (cake)"  = "Soybean (cake) Export",
+      "Soybeans (oil)"   = "Soybean (oil) Export",
+      "Corn"             = "Corn Export",
+      "Beef"             = "Beef Export"
     )
   ),
   "Imports" = list(
     fable_col = "Import_quantity", unit = "1000 t",
     products  = "Wheat",
-    fable_product = list("Wheat" = "wheat")
+    fable_product = list("Wheat" = "wheat"),
+    hist_type     = list("Wheat" = "Wheat Import")
   )
 )
+# Observed foreign-trade statistics (Comex), as in the app. MAPA's 2025-35
+# projections are not drawn in the report.
+TRADE_HIST_SOURCE <- "Comex"
 
 food_map <- list(
   "Food Consumption" = list(fable_col = "kcal_feas", y_label = "Intake (kcal/cap/day)")
@@ -163,12 +250,19 @@ food_map <- list(
 
 # ── Data getters ──────────────────────────────────────────────────────────────
 get_landuse_fable <- function(class_name, scenario_name, x_max) {
-  cfg <- landuse_map[[class_name]]
-  df_scenarios %>%
-    filter(scenario == scenario_name, Year <= x_max) %>%
-    select(year = Year, value = all_of(cfg$fable_col)) %>%
-    mutate(value = to_mha(as.numeric(value), cfg$fable_col, cfg$fable_unit)) %>%
-    arrange(year)
+  cfg  <- landuse_map[[class_name]]
+  base <- df_scenarios %>% filter(scenario == scenario_name, Year <= x_max)
+  dat <- if (!is.null(cfg$fable_cols)) {
+    base %>%
+      select(year = Year, all_of(cfg$fable_cols)) %>%
+      mutate(value = rowSums(across(all_of(cfg$fable_cols), as.numeric), na.rm = TRUE)) %>%
+      select(year, value)
+  } else {
+    base %>%
+      select(year = Year, value = all_of(cfg$fable_col)) %>%
+      mutate(value = as.numeric(value))
+  }
+  dat %>% mutate(value = to_mha(value, class_name, cfg$fable_unit)) %>% arrange(year)
 }
 
 get_landuse_hist <- function(class_name, x_max) {
@@ -273,6 +367,16 @@ get_trade_fable <- function(trade_type, product, scenario_name, x_max) {
     arrange(Year) %>% rename(year = Year)
 }
 
+get_trade_hist <- function(trade_type, product, x_max) {
+  ht <- trade_map[[trade_type]]$hist_type[[product]]
+  if (is.null(ht)) return(tibble(year = integer(), value = numeric()))
+  hmax <- min(x_max, 2020)
+  df_hist %>%
+    filter(trimws(type) == ht, trimws(source) == TRADE_HIST_SOURCE,
+           year > 1995, year <= hmax) %>%
+    select(year, value) %>% mutate(value = as.numeric(value))
+}
+
 get_food_fable <- function(variable, scenario_name, x_max) {
   cfg <- food_map[[variable]]
   df_scenarios %>%
@@ -348,9 +452,11 @@ make_trade_tbl <- function(trade_type, product, x_max) {
   years  <- seq(2000, x_max, 5)
   get_sc <- function(sc) get_trade_fable(trade_type, product, sc, x_max) %>%
               filter(year %in% years) %>% arrange(year) %>% dplyr::pull(value)
-  build_table_df(list("Current Trends"  = get_sc("Current Trends"),
-                      "NDC Commitments" = get_sc("NDC Commitments")),
-                 years)
+  rows   <- list("Current Trends"  = get_sc("Current Trends"),
+                 "NDC Commitments" = get_sc("NDC Commitments"))
+  h      <- get_trade_hist(trade_type, product, 2020)
+  if (nrow(h) > 0) rows[["Historical"]] <- hist_row(h, years)
+  build_table_df(rows, years)
 }
 
 make_food_tbl <- function(variable, x_max) {
@@ -501,7 +607,7 @@ doc <- read_docx()
 ctr <- fp_par(text.align = "center")
 
 cover_title <- fpar(
-  ftext("FABLE Calculator Brazil v50",
+  ftext("FABLE Calculator Brazil",
         prop = fp_text(font.size = 28, bold = TRUE, font.family = "Calibri")),
   fp_p = ctr
 )
@@ -511,7 +617,7 @@ cover_sub <- fpar(
   fp_p = ctr
 )
 cover_vs <- fpar(
-  ftext("Current Trends vs NDC Commitments",
+  ftext(paste0(up_token, ": Current Trends vs NDC Commitments"),
         prop = fp_text(font.size = 13, italic = TRUE, font.family = "Calibri")),
   fp_p = ctr
 )
@@ -644,9 +750,9 @@ for (trade_type in names(trade_map)) {
 
     ct_d  <- get_trade_fable(trade_type, product, "Current Trends",  2050L)
     ndc_d <- get_trade_fable(trade_type, product, "NDC Commitments", 2050L)
-    empty <- tibble(year = integer(), value = numeric())
+    hist_d <- get_trade_hist(trade_type, product, 2050L)
 
-    p <- make_chart(ct_d, ndc_d, empty,
+    p <- make_chart(ct_d, ndc_d, hist_d,
                     title    = paste0(product, " ", trade_type, ": Current Trends vs NDC Commitments"),
                     y_label  = paste0(trade_type, " (Mt)"),
                     year_min = 2000L, x_max = 2050L)
@@ -679,8 +785,106 @@ for (i in seq_along(food_map)) {
                   var_title = nm)
 }
 
+# ── Maps (all years, two years per page) ──────────────────────────────────────
+# One block per land-use class; each year is a row with Current Trends | NDC
+# Commitments | difference (NDC - CT), using the PNGs built by 04_generate_maps.R.
+# Folders follow the app's naming: <UP token>_<ct|ndc>, diff/<UP token>.
+MAP_YEARS      <- seq(2020L, 2050L, 5L)
+MAP_PER_PAGE   <- 2L
+MAP_IMG_H      <- 2.3                      # inches; two rows + headings must fit a page
+map_dir_ct  <- file.path("data/maps", paste0(up_token, "_ct"))
+map_dir_ndc <- file.path("data/maps", paste0(up_token, "_ndc"))
+map_dir_dif <- file.path("data/maps/diff", up_token)
+
+# Older downscaled data sets have no New Forest class (04_generate_maps.R leaves a
+# .noclass marker instead of a map).
+no_class <- function(dir, cls)
+  file.exists(file.path(dir, "landcover", sprintf("landcover_%s.noclass", cls)))
+missing_note <- function(dir, cls)
+  if (no_class(dir, cls)) "No New Forest in this downscaled data" else "Map not available"
+
+# Same order as the app's Maps tab: display label -> class name in the PNG file names
+map_classes <- c("Forest" = "Forest", "New Forest" = "NewForest", "Cropland" = "Cropland",
+                 "Pasture" = "Pasture", "Other Land" = "OtherLand", "Urban" = "Urban")
+
+map_png <- function(dir, cls, yr)
+  file.path(dir, "landcover", sprintf("landcover_%s_%d.png", cls, yr))
+
+# Three images side by side in a borderless one-row table; a slot without a map
+# shows a short note instead.
+make_map_ft <- function(paths, notes) {
+  w     <- TBL_TOTAL_W / 3
+  img_h <- MAP_IMG_H
+  img_w <- img_h * 820 / 780            # PNGs are 820 x 780 px
+  ft <- delete_part(flextable(data.frame(a = "", b = "", c = "")), part = "header")
+  for (j in 1:3) {
+    ft <- if (!is.na(paths[j]) && file.exists(paths[j]))
+      compose(ft, i = 1, j = j,
+              value = as_paragraph(as_image(src = paths[j], width = img_w, height = img_h)))
+    else
+      compose(ft, i = 1, j = j,
+              value = as_paragraph(as_chunk(notes[j],
+                                            props = fp_text(italic = TRUE, color = "#666666",
+                                                            font.size = 12, font.family = "Calibri"))))
+  }
+  ft %>%
+    width(j = 1:3, width = w) %>%
+    align(align = "center", part = "body") %>%
+    valign(valign = "center", part = "body") %>%
+    border_remove()
+}
+
+# New Forest area of a scenario in a year (NA if unknown); 0 = no afforestation
+new_forest_mha <- function(scenario, yr)
+  as.numeric(df_scenarios$CalcNewForest[df_scenarios$scenario == scenario & df_scenarios$Year == yr])
+
+year_pages <- split(MAP_YEARS, ceiling(seq_along(MAP_YEARS) / MAP_PER_PAGE))
+
+for (i in seq_along(map_classes)) {
+  lbl <- names(map_classes)[i]
+  cls <- map_classes[[i]]
+  message("  Maps: ", lbl)
+
+  for (pg in seq_along(year_pages)) {
+    if (i == 1L && pg == 1L) doc <- body_add_par(doc, "Maps", style = "heading 1")
+    if (pg == 1L)            doc <- body_add_par(doc, lbl, style = "heading 2")
+
+    for (yr in year_pages[[pg]]) {
+      # New Forest only exists where there is afforestation: a scenario with none in
+      # that year shows a note instead of an all-zero map.
+      none <- function(sc) {
+        v <- new_forest_mha(sc, yr)
+        cls == "NewForest" && length(v) > 0 && isTRUE(abs(v) < 1e-9)
+      }
+      no_ct  <- none("Current Trends")
+      no_ndc <- none("NDC Commitments")
+
+      dif_png <- map_png(map_dir_dif, cls, yr)
+      # 2020 is the calibration year: both scenarios coincide, so there is no difference map
+      no_dif  <- yr == 2020L || !file.exists(dif_png)
+
+      paths <- c(if (no_ct)  NA_character_ else map_png(map_dir_ct,  cls, yr),
+                 if (no_ndc) NA_character_ else map_png(map_dir_ndc, cls, yr),
+                 if (no_dif) NA_character_ else dif_png)
+      notes <- c(if (no_ct)  "No New Forest under Current Trends"  else missing_note(map_dir_ct, cls),
+                 if (no_ndc) "No New Forest under NDC Commitments" else missing_note(map_dir_ndc, cls),
+                 if (yr == 2020L || file.exists(sub("[.]png$", ".nodiff", dif_png)))
+                   "No difference between the scenarios" else missing_note(map_dir_dif, cls))
+
+      doc <- body_add_par(doc, paste0(lbl, " — ", yr), style = "heading 3")
+      doc <- body_add_flextable(doc, make_map_ft(paths, notes))
+    }
+    # The last page's section is the document's own final (landscape) section, so the
+    # file does not end with an extra blank portrait page.
+    if (!(i == length(map_classes) && pg == length(year_pages))) doc <- end_landscape(doc)
+  }
+}
+doc <- body_set_default_section(doc, ps_landscape)
+
 # ── Save ──────────────────────────────────────────────────────────────────────
-out_path <- "FABLE_Report_BRA_v50.docx"
+out_path <- if (length(arg_out)) arg_out[1] else paste0("FABLE_Report_BRA_", up_token, ".docx")
 print(doc, target = out_path)
+if (!dir.exists(map_dir_ct) || !dir.exists(map_dir_ndc))
+  message("Some maps are missing. Run `Rscript 04_generate_maps.R missing` and generate the report again.")
 message("Done. Report saved to: ", normalizePath(out_path))
 
