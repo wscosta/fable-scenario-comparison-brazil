@@ -2,8 +2,7 @@
 
 An interactive app for exploring how Brazil's land use, agriculture and emissions could evolve up to 2050 under different scenarios — and how those scenarios compare with what has actually been observed since the 1990s.
 
-> **🎓 Workshop version (branch `oficina-nov26-sp`).** This branch is prepared for the November 2026 workshop in São Paulo. It shows only the two scenarios of the **UP52 calibration of the FABLE Calculator** — *Current Trends* and *NDC Commitments*.
-
+This version shows the two scenarios of the **UP52 calibration of the FABLE Calculator** — *Current Trends* and *NDC Commitments*.
 ## ⚙️ Installation — step by step
 
 Follow the four steps in order. You only need to do steps 1 to 3 once.
@@ -14,12 +13,12 @@ The app runs on **R, version 4.1 or newer**. Download and install it **before an
 
 ### Step 2 — Download the app
 
-1. Open the project page: **<https://github.com/wscosta/fable-scenario-comparison-brazil/tree/oficina-nov26-sp>**
+1. Open the project page: **<https://github.com/wscosta/fable-scenario-comparison-brazil>**
 2. Click the green **`< > Code`** button and then **Download ZIP**.
-   Or download the zip directly: **<https://github.com/wscosta/fable-scenario-comparison-brazil/archive/refs/heads/oficina-nov26-sp.zip>**
-3. Extract the zip (Windows: right-click the file → **Extract All…**; macOS: double-click it). Always extract it — do not run the app from inside the zip. You get a folder called `fable-scenario-comparison-brazil-oficina-nov26-sp`.
+   Or download the zip directly: **<https://github.com/wscosta/fable-scenario-comparison-brazil/archive/refs/heads/main.zip>**
+3. Extract the zip (Windows: right-click the file → **Extract All…**; macOS: double-click it). Always extract it — do not run the app from inside the zip. You get a folder called `fable-scenario-comparison-brazil-main`.
 
-*(If you use Git, you can instead run `git clone -b oficina-nov26-sp https://github.com/wscosta/fable-scenario-comparison-brazil.git`.)*
+*(If you use Git, you can instead run `git clone https://github.com/wscosta/fable-scenario-comparison-brazil.git`.)*
 
 ### Step 3 — Install the R packages
 
@@ -32,7 +31,7 @@ install.packages(c("readxl", "dplyr", "tidyr", "shiny", "plotly", "bslib",
 remotes::install_github("mattflor/chorddiag")
 ```
 
-The last line installs `chorddiag`, which is only available from GitHub. This step needs an internet connection — do it **before** the workshop, not during it.
+The last line installs `chorddiag`, which is only available from GitHub. This step needs an internet connection.
 
 | Package | What it is used for |
 |---------|---------------------|
@@ -62,7 +61,7 @@ There are two kinds of pathway:
 - **Current Trends** — business as usual: what happens if today's trends continue.
 - **NDC Commitments** — what happens if Brazil delivers on its climate commitments under the Paris Agreement (its *Nationally Determined Contribution*).
 
-Each pathway comes in **calibrations**: a calibration is a version of the model's setup, refined over time. This workshop version uses the newest one, **UP52**.
+Each pathway comes in **calibrations**: a calibration is a version of the model's setup, refined over time. This version uses the newest one, **UP52**.
 
 | Calibration | Current Trends | NDC Commitments |
 |-------------|:--------------:|:---------------:|
@@ -157,7 +156,7 @@ One grid is shown per selected scenario, and **all grids use the same colour sca
 
 ### 🌎 Maps
 
-Maps of **where** land-use change happens across Brazil, for the scenarios that have been spatially downscaled (both scenarios in this workshop version). Both maps are shown when the tab opens.
+Maps of **where** land-use change happens across Brazil, for the scenarios that have been spatially downscaled (both UP52 scenarios). Both maps are shown when the tab opens.
 
 - **Map Type** — *Land Cover* (area of a class in each year), *Outflows* (area lost by a class) or *Transitions* (area converted from one class to another).
 - **New Forest** — a Land Cover class of its own: land afforested under the NDC pathway (12 Mha by 2030, drawn in the same green and on the same scale as Forest, so each cell holds little and the map looks pale). It shows as empty on Current Trends. There is no Outflows map for it, since afforested land is not converted back.
@@ -193,7 +192,7 @@ Maps of what has actually been **observed** in Brazil — not scenario results �
 **Adding a scenario.** Put the new `.xlsx` in `data/xlsx/` and add one row to `data/xlsx/scenarios.csv` (`file`, `label`, and an optional `up` number — only the highest `up` starts switched on; a revision of an existing calibration can use a decimal such as `51.1`). No code changes are needed, and the row order sets the display order and colours.
 
 **Map data.**
-- The *Maps* tab reads PNGs that `04_generate_maps.R` builds from the downscaled files in `data/luc/` (`downscaled_LUC_UP<n>_<ct|ndc>.rds`). The launchers run it on every start in "missing only" mode (`Rscript 04_generate_maps.R missing`: skips every scenario and difference whose maps are already complete, so it is instant when nothing is new); to rebuild everything by hand: `Rscript 04_generate_maps.R`. The map images are not stored in git, so after pulling new downscaled files, launching the app once is enough to generate them. Scenarios without a downscaled file simply show "Map data not available".
+- The *Maps* tab reads PNGs that `04_generate_maps.R` builds from the downscaled files in `data/luc/` (`downscaled_LUC_UP<n>_<ct|ndc>.rds`). The launchers run it on every start in "missing only" mode (`Rscript 04_generate_maps.R missing`: skips every scenario and difference whose maps are already complete, so it is instant when nothing is new); to rebuild everything by hand: `Rscript 04_generate_maps.R`. The UP52 maps ship with the repository. Existing maps are never overwritten in this mode, so after replacing a downscaled file, delete that scenario's folder under `data/maps/` (and the matching one under `data/maps/diff/`) and launch the app again. Scenarios without a downscaled file simply show "Map data not available".
 - The *Historical Maps* tab reads the ready-made PNGs in `data/historical_maps/` (copied from the MAgPIE scenario viewer; they are not generated here).
 
 **Historical observations** live in `data/csv/histdatabrazil.csv` (`type`, `source`, `year`, `value`, `unit`).
