@@ -2,7 +2,8 @@
 
 An interactive app for exploring how Brazil's land use, agriculture and emissions could evolve up to 2050 under different scenarios — and how those scenarios compare with what has actually been observed since the 1990s.
 
-This version shows the two scenarios of the **UP52 calibration of the FABLE Calculator** — *Current Trends* and *NDC Commitments*.
+**This version compares two pathways, *Current Trends* and *NDC Commitments*, from the FABLE Calculator (FABLE-C) Brazil, Update 52.**
+
 ## ⚙️ Installation — step by step
 
 Follow the four steps in order. You only need to do steps 1 to 3 once.
@@ -50,24 +51,18 @@ Open the extracted folder and double-click the file for your system (details in 
 
 ## 📋 What is this?
 
-The [FABLE Calculator](https://fableconsortium.org/tools/fablecalculators/) is a modelling tool developed by the FABLE Consortium to explore pathways toward sustainable food and land-use systems. This app takes the Calculator's results for Brazil and lets you compare several scenarios side by side, next to observed historical data — without opening a single spreadsheet.
+The [FABLE Calculator](https://fableconsortium.org/tools/fablecalculators/) is a modelling tool developed by the FABLE Consortium to explore pathways toward sustainable food and land-use systems. This app takes the Calculator's results for Brazil and lets you compare scenarios side by side, next to observed historical data — without opening a single spreadsheet.
 
 Everything is interactive: switch scenarios on and off, hover over a chart for exact values, change the time window, and download any table.
 
-### The scenarios
+### The scenarios in this version
 
-There are two kinds of pathway:
+| Pathway | What it shows |
+|---------|---------------|
+| **Current Trends** | Business as usual: what happens if today's trends continue. |
+| **NDC Commitments** | What happens if Brazil delivers on its climate commitments under the Paris Agreement (its *Nationally Determined Contribution*). |
 
-- **Current Trends** — business as usual: what happens if today's trends continue.
-- **NDC Commitments** — what happens if Brazil delivers on its climate commitments under the Paris Agreement (its *Nationally Determined Contribution*).
-
-Each pathway comes in **calibrations**: a calibration is a version of the model's setup, refined over time. This version uses the newest one, **UP52**.
-
-| Calibration | Current Trends | NDC Commitments |
-|-------------|:--------------:|:---------------:|
-| UP52 | ✅ | ✅ |
-
-When the app opens, both scenarios are switched on.
+When the app opens, both are switched on.
 
 ### Quick glossary
 
